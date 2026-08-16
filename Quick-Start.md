@@ -1,104 +1,89 @@
 # Quick Start
 
-This page walks through the first setup from install to restore.
+This guide takes a new setup from install to a tested one-button restore.
 
-## Install
+## 1. Install And Open
 
-1. Download the newest installer from [GitHub Releases](https://github.com/Riqqqque/WindowAutoLayout/releases/latest).
-2. Run the setup exe.
-3. Open WindowAutoLayout.
+Install WindowAutoLayout for the current Windows user, then open it once. The app can stay resident in the system tray and does not need administrator rights for ordinary windows.
 
-The app installs for the current Windows user and does not need admin rights for normal restore, tray, hotkey, or startup behavior.
+If a target app is running as administrator, Windows may require WindowAutoLayout to run at the same integrity level before it can move that window.
 
-## First Profile
+## 2. Create Or Choose A Profile
 
-1. Open the apps you want in your layout.
-2. Open WindowAutoLayout.
-3. Go to Settings and choose the default monitor.
-4. Go to Profiles and select the profile to edit.
-5. Go to Apps and confirm the app entries match your real apps.
-6. Arrange the apps exactly how you want them.
-7. Go to Layout.
-8. Pick each real window and save it to the matching app entry.
-9. Go to Dashboard and press Restore.
+Open **Profiles**, choose an existing profile or create one, and give it a short practical name such as `Streaming` or `Work`.
 
-If the windows return to the saved places, the profile is ready.
+A profile contains:
 
-## Built-In Profile
+- a profile target monitor
+- the app/window entries to restore
+- a saved rectangle and state for each entry
+- optional app-specific monitor overrides
 
-The default profile is made for streaming:
+## 3. Capture The Current Monitor
 
-- OBS Studio
-- Discord
+1. Open and arrange the windows you want.
+2. Go to **Dashboard**.
+3. Choose the physical monitor under **Capture monitor**.
+4. Press **Capture current layout**.
+5. Review the captured entries on **Apps** and **Layout**.
 
-You can rename the profile, add apps, remove apps, or change the monitor target.
+Capture stores process identity, executable path when Windows exposes it, title/class rules when needed, target monitor, physical rectangle, window state, display resolution, work area, and scale.
 
-## App Entry Basics
+The capture button replaces the current app list in that profile with the visible non-minimized windows centered on the selected monitor. WindowAutoLayout itself is excluded.
 
-| Setting | What To Put There |
+## 4. Test Restore
+
+1. Move the captured windows away from their saved locations.
+2. Press **Restore now** in the top-right app toolbar.
+3. Confirm the header reports `Restore finished: Success`.
+4. Open **Logs** and review the newest entries at the top.
+
+The same explicit restore is available as **Restore windows now** on Dashboard and in the tray menu.
+
+## 5. Configure Closed And Tray Apps
+
+In **Settings**, turn on **Launch apps that are closed** when explicit/startup restores should start missing apps. Turning it off does not stop WindowAutoLayout from recovering an app that is already running but minimized or hidden in its tray.
+
+For an app that normally lives in the tray, keep these app settings on:
+
+- `Restore if minimized`
+- `Pull hidden/tray windows`
+- `Wake running tray apps`
+
+## 6. Configure The Tray
+
+Choose what a normal tray left-click does:
+
+- **Open WindowAutoLayout** for regular editing
+- **Restore layout** for the shortest one-click recovery path
+
+Right-click always exposes restore, automatic status, open, logs, and exit commands.
+
+## 7. Optional Startup
+
+Settings involved:
+
+| Setting | Meaning |
 | --- | --- |
-| Display name | Friendly name, such as `OBS Studio` |
-| Process name | Real exe name, such as `obs64.exe` |
-| Executable path | Optional exact path for launching a closed app |
-| Title rule | Optional filter if one process owns several windows |
-| Target monitor | Optional app-specific monitor |
-| Layout | Saved position and size |
+| Start with Windows | Registers the current installed exe in the current user's Run key |
+| Start minimized to tray | Avoids opening the interface at login |
+| Restore on launch | Runs the default profile after the startup delay |
+| Startup delay | Gives displays and other startup apps time to settle |
+| Launch apps that are closed | Allows manual/startup restore to start missing apps |
 
-For most apps, process name and saved layout are enough.
-
-## Save A Layout
-
-Use Layout when you want precise control.
-
-Good flow:
-
-1. Arrange the app manually.
-2. Open Layout.
-3. Select the real window.
-4. Save it to the app entry.
-5. Move the window away.
-6. Restore from Dashboard.
-
-If the wrong window moves, save the layout again from the correct window.
-
-## Restore From Different Places
-
-WindowAutoLayout can restore from:
-
-- Dashboard
-- tray menu
-- startup restore
-- global hotkey
-
-The default hotkey is:
+The startup command is:
 
 ```text
-Ctrl+Alt+L
+"<installed WindowAutoLayout.exe>" --startup-restore
 ```
 
-## Enable Startup Restore
+## 8. Optional Automatic Restore
 
-1. Open Settings.
-2. Turn on `Start with Windows`.
-3. Turn on `Restore on launch`.
-4. Set a startup delay long enough for Windows, OBS, Discord, and drivers to settle.
-5. Open Profiles and mark the intended profile as the default startup profile.
+Use the **Automatic restore** control in the app header, Dashboard, or tray menu. Enabling it first runs an explicit restore; it arms only when that restore is not failed, paused by a game, or missing its required monitor.
 
-The startup entry uses the current user's Run key and includes:
+Settings can independently enable:
 
-```text
---startup-restore
-```
+- recovery after Show Desktop
+- recovery after leaving a game/fullscreen app
 
-## Enable Layout Lock
-
-Use layout lock when you want the profile to stay in place.
-
-Good uses:
-
-- streaming live
-- preventing Show Desktop from hiding the setup
-- recovering from accidental minimize
-- recovering from accidental window drag
-
-Turn it off when you are rearranging windows on purpose.
+Automatic restore only works with already-running windows and stays idle until Windows reports a relevant shell event.

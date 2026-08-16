@@ -1,106 +1,71 @@
-# Layout Lock And Startup
+# Automatic Restore And Startup
 
-Layout lock and startup restore are the two features that make WindowAutoLayout useful after PC launch and during live use.
+Automatic restore and startup restore solve different problems. Both use the same saved profiles, but their behavior is intentionally different.
 
-## Layout Lock
+## Automatic Restore
 
-Layout lock keeps reapplying the selected profile while it is active.
+Automatic restore is an event-driven desktop guard for one selected profile. Its live On/Off state appears in the tray menu, tray tooltip, app header, sidebar, Dashboard, and Settings.
 
-It helps with:
+It can react to:
 
-- Show Desktop
-- accidental minimize
-- accidental window dragging
-- apps reopening in the wrong spot
-- live streaming setups that should stay stable
+- Windows Show Desktop
+- returning to the desktop after a game or fullscreen app
 
-The lock is intentionally clamped to a safe interval so it stays responsive without becoming a heavy background loop.
+These triggers can be enabled independently in Settings.
 
-## When To Use Lock
+## What Automatic Restore Does Not Do
 
-Use lock when:
+For game safety, an automatic event restore:
 
-- the stream is live
-- the workspace should not move
-- OBS and Discord should recover after being minimized
-- you want a temporary guard around the setup
+- does not launch closed apps
+- does not activate every restored window
+- does not synthesize keyboard or mouse input
+- does not run while a game/fullscreen app is foreground
+- does not poll the desktop on a recurring timer
 
-Turn lock off when:
+The worker blocks on Windows events and coalesces repeated shell events into one restore request.
 
-- rearranging the layout intentionally
-- changing monitors
-- saving new positions
-- troubleshooting app matching
+## Enabling It Safely
+
+Turning Automatic restore on first restores the selected profile. The guard is armed only after that restore reaches a usable result. A paused, failed, or missing-monitor restore leaves it off so the UI never claims protection that is not actually running.
+
+While a restore is active, duplicate tray and app commands are disabled and the live status says `Restoring`.
 
 ## Show Desktop
 
-Windows Show Desktop minimizes windows. Layout lock is the recovery path.
+Show Desktop minimizes normal application windows. When its trigger is enabled, WindowAutoLayout waits for the shell transition, then restores the already-running managed windows. Tray-hidden apps still need their hidden/minimized recovery options enabled.
 
-With lock on, matching windows are restored back to the selected profile. For tray apps, the app entry still needs hidden/minimized restore settings enabled.
+## Returning From A Game
+
+The guard recognizes named latency-sensitive games such as Valorant and also treats a true fullscreen foreground window as latency-sensitive. It records the transition, waits until the game is no longer foreground, and cancels the restore if a game/fullscreen window becomes active again.
 
 ## Startup Restore
 
-Startup restore lets WindowAutoLayout prepare the workspace after Windows login.
-
-Settings involved:
-
-| Setting | Meaning |
-| --- | --- |
-| Start with Windows | Adds/removes the current user's Run key |
-| Start minimized to tray | Keeps the app out of the way on launch |
-| Restore on launch | Runs restore automatically |
-| Startup delay | Waits before restore starts |
-| Default startup profile | Chooses which profile restores |
-| Launch missing apps | Starts closed apps before moving |
-| Enforce after startup | Turns on layout lock after startup restore |
-
-## Startup Command
-
-The Windows startup entry uses:
-
-```text
-"<installed WindowAutoLayout.exe>" --startup-restore
-```
-
-It is stored under the current user's Run key:
+Startup uses the current user's Run key:
 
 ```text
 HKCU\Software\Microsoft\Windows\CurrentVersion\Run
 ```
 
-No admin rights are required.
-
-## Recommended Startup Delay
-
-Good starting point:
+Expected command:
 
 ```text
-8 seconds
+"<installed WindowAutoLayout.exe>" --startup-restore
 ```
 
-Increase it if:
+No administrator rights are required to register it.
 
-- OBS loads plugins slowly
-- Discord takes a long time to expose its main window
-- monitor drivers settle late after login
-- startup apps compete for disk or CPU
+## Recommended Startup Flow
 
-## Hotkey Restore
+1. Windows starts WindowAutoLayout hidden.
+2. The native tray process registers its controls.
+3. The configured startup delay lets displays and startup apps settle.
+4. If **Restore on launch** is enabled, the default profile restores.
+5. Closed apps launch only when **Launch apps that are closed** is enabled.
+6. The app remains resident in tray mode.
 
-Default hotkey:
+An 8-second delay is a reasonable starting point. Increase it when OBS plugins, display drivers, or startup apps regularly take longer.
 
-```text
-Ctrl+Alt+L
-```
+## When To Keep Automatic Restore Off
 
-The hotkey restores the selected or default profile. If restore-without-opening is enabled, the app can stay in the tray.
-
-## Good Streaming Startup Flow
-
-1. Windows starts.
-2. WindowAutoLayout starts minimized to tray.
-3. Startup delay gives Windows and apps time to settle.
-4. Restore launches missing apps.
-5. OBS is pulled from tray if already running.
-6. Discord is moved when its window appears.
-7. Layout lock keeps the setup stable.
+Leave it off while intentionally arranging or recapturing a layout. The explicit **Restore now** command still works from the app or tray at any time, unless a game/fullscreen app is foreground and the safety gate pauses it.

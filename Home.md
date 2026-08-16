@@ -1,78 +1,68 @@
 # WindowAutoLayout Wiki
 
-WindowAutoLayout is a Windows tray app for saving and restoring real desktop workspaces. It is built for streaming and gaming setups where OBS, Discord, browsers, and dashboards need to come back to the same places with one action.
+WindowAutoLayout is a quiet Windows tray app that saves real desktop workspaces and restores every managed window with one action. It is designed for gaming and streaming setups where OBS, Discord, OpenLaunchDeck, browsers, and dashboards need to return to exact positions without leaving a busy background process behind.
 
-![WindowAutoLayout Apps page](https://raw.githubusercontent.com/Riqqqque/WindowAutoLayout/main/docs/assets/windowautolayout-apps.png)
+![WindowAutoLayout Apps page](https://raw.githubusercontent.com/Riqqqque/WindowAutoLayout/rique/production-polish-0.1.23/docs/assets/windowautolayout-apps.png)
 
 ## Start Here
 
 - [Quick Start](Quick-Start)
 - [OBS And Tray Apps](OBS-And-Tray-Apps)
 - [Profiles And Matching](Profiles-And-Matching)
-- [Layout Lock And Startup](Layout-Lock-And-Startup)
+- [Automatic Restore And Startup](Layout-Lock-And-Startup)
+- [Performance And Gaming](Performance-And-Gaming)
 - [Troubleshooting](Troubleshooting)
 - [Testing And Releases](Testing-And-Releases)
 
-## What WindowAutoLayout Handles
+## What It Handles
 
-| Feature | What It Means |
+| Feature | What it does |
 | --- | --- |
-| Profile restore | Save a group of app windows and move them back later |
-| App launching | Start apps that are fully closed before applying layout |
-| Hidden tray apps | Pull apps back when they are minimized or hidden in the tray |
-| OBS tray restore | Wake OBS through its tray icon path so it repaints before moving |
-| Layout lock | Keep a profile in place after Show Desktop, minimize, or accidental drags |
-| Startup restore | Restore the chosen profile after Windows login |
-| Hotkey restore | Restore without opening the main app window |
-| Local config | Store settings and logs locally as JSON |
+| One-action restore | Runs the active/default profile from any app page or the tray menu |
+| Monitor capture | Captures the visible windows on a selected monitor into a profile |
+| Exact placement | Verifies final DWM frame bounds and retries bounded placement drift |
+| Mixed DPI | Saves physical display/work-area metadata for 4K, scaled, and negative-coordinate monitors |
+| Stable monitors | Uses hardware-backed monitor identities instead of volatile `DISPLAY1` numbering |
+| Closed apps | Starts missing apps when the global launch option is enabled |
+| Hidden tray apps | Recovers already-running minimized or tray-hidden apps before considering a launch |
+| OBS recovery | Uses OBS's Qt tray path and a bounded presentation check to avoid duplicate or blank windows |
+| Automatic restore | Reacts to Show Desktop and game-to-desktop transitions through Windows events |
+| Lightweight tray mode | Destroys the WebView when the interface closes and keeps only the native tray process |
+| Local storage | Stores config and bounded logs locally with no telemetry or accounts |
 
-## Download
+## The Two Restore Modes
 
-Install the newest build from:
+**Restore now** is the explicit command. It can launch closed apps, wake tray apps, and move every window in the selected profile.
 
-[WindowAutoLayout Releases](https://github.com/Riqqqque/WindowAutoLayout/releases/latest)
+**Automatic restore** is the optional event-driven guard. It restores already-running windows after Show Desktop or after leaving a game. It does not launch closed apps, poll every few seconds, or run while a game/fullscreen app is foreground.
 
-Release assets include:
+## Tray Controls
 
-- `WindowAutoLayout_<version>_x64-setup.exe`
-- `WindowAutoLayout_<version>_x64_en-US.msi`
-- SHA256 checksum files for both installers
+Right-click the WindowAutoLayout tray icon:
 
-## Recommended Streaming Setup
+- `Restore windows now`
+- `Automatic restore: On/Off`
+- `Open WindowAutoLayout`
+- `Open activity log`
+- `Exit`
 
-For a typical streaming profile:
+The tray tooltip, checked menu state, sidebar, and app header all report the same live status. Tray left-click can be configured to open the app or immediately restore the layout.
 
-1. Add OBS Studio with process name `obs64.exe`.
-2. Add Discord with process name `Discord.exe`.
-3. Add any browser or dashboard window needed for chat, moderation, or stream control.
-4. Arrange the windows manually.
-5. Save each real window from Layout.
-6. Enable startup restore if the profile should come back after PC launch.
-7. Enable layout lock when the workspace should stay pinned while live.
+## Download Status
 
-## Important OBS Settings
+Source and development builds are available in the [repository](https://github.com/Riqqqque/WindowAutoLayout). Public installer publication remains blocked until the repository has final distribution terms, Authenticode signing, and a signed update channel. See [Testing And Releases](Testing-And-Releases) for the release gates.
 
-For OBS, keep these WindowAutoLayout app-entry settings on:
-
-- `Pull hidden/tray windows`
-- `Wake running tray apps`
-- `Restore if minimized`
-- `Launch if missing`
-
-That combination lets OBS stay in the tray for Replay Buffer while still coming back cleanly when the profile restores.
-
-## Where Config Lives
-
-WindowAutoLayout stores user config and logs here:
+## Local Data
 
 ```text
 %APPDATA%\com.rique.windowautolayout
 ```
 
-The app does not use telemetry, analytics, accounts, or background network calls.
+WindowAutoLayout does not use telemetry, analytics, accounts, advertising, or background network calls.
 
-## Repo
+## Project Links
 
 - [Repository](https://github.com/Riqqqque/WindowAutoLayout)
-- [Latest Release](https://github.com/Riqqqque/WindowAutoLayout/releases/latest)
+- [Pull Requests](https://github.com/Riqqqque/WindowAutoLayout/pulls)
 - [Issues](https://github.com/Riqqqque/WindowAutoLayout/issues)
+- [Releases](https://github.com/Riqqqque/WindowAutoLayout/releases)

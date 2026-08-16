@@ -1,132 +1,113 @@
 # Troubleshooting
 
-Start with WindowAutoLayout Logs. They show which profile and app restore worked on, which windows matched, and why restore failed.
+Start with **Logs**. Entries are newest first and identify the profile, app, restore result, and reason for skipped or failed work.
 
-Logs live under:
-
-```text
-%APPDATA%\com.rique.windowautolayout\logs
-```
-
-## OBS Opens White Or Blank
-
-Use the latest release first:
-
-[Latest Release](https://github.com/Riqqqque/WindowAutoLayout/releases/latest)
-
-Check the OBS entry:
-
-- process name is `obs64.exe`
-- `Pull hidden/tray windows` is on
-- `Wake running tray apps` is on
-- `Restore if minimized` is on
-- detection timeout is at least 25 seconds
-
-Expected behavior:
-
-1. OBS is detected as already running.
-2. No duplicate OBS process is started.
-3. OBS is activated through its tray icon path if hidden.
-4. WindowAutoLayout waits for OBS to repaint.
-5. The saved layout is applied.
-
-## OBS Already Running Prompt
-
-Close the prompt, keep OBS running, and check:
-
-- the active profile has one OBS entry
-- process name is `obs64.exe`
-- `Wake running tray apps` is on
-- WindowAutoLayout is current
-
-The restore path should wake the existing OBS process instead of starting another one.
-
-## OBS Dock Moves Instead Of OBS
-
-Fix:
-
-1. Open the real OBS main window.
-2. Open Layout.
-3. Select the main OBS window, not Stats, Chat, or another dock.
-4. Save the layout.
-5. Restore again.
-
-If a custom title rule is causing the dock match, remove or tighten the rule.
-
-## App Does Not Launch
-
-Check:
-
-- executable path exists, if set
-- process name matches the real exe
-- arguments are valid
-- working directory exists, if set
-- app is not blocked by Windows security prompts
-
-If executable path is blank, WindowAutoLayout tries Windows discovery paths and Start Menu shortcuts.
-
-## App Is Running But No Window Is Found
-
-Common causes:
-
-- app is hidden in tray
-- app is still loading
-- app is elevated
-- title rule is too strict
-- class rule is too strict
-- login/update/splash window appears before the main window
-
-Try:
-
-- increase detection timeout
-- enable hidden/tray pulling
-- enable wake running tray apps
-- remove strict title/class rules
-- save the layout from the real main window again
-
-## Window Moves To Wrong Monitor
-
-Fix:
-
-1. Refresh monitors.
-2. Pick the default monitor again.
-3. Check the profile target monitor.
-4. Check app-level target monitors.
-5. Save the layout again.
-
-Monitor IDs can change after unplugging displays, driver updates, or display rearranges.
-
-## Show Desktop Still Hides Things
-
-Turn on layout lock for the selected profile. Show Desktop minimizes windows; layout lock restores matching windows while the lock is active.
-
-## Hotkey Does Nothing
-
-Check:
-
-- hotkey is enabled
-- accelerator text is valid
-- another app is not using the same hotkey
-- WindowAutoLayout is still running in the tray
-
-Try changing the hotkey, saving, and changing it back.
-
-## Startup Restore Does Not Run
-
-Check:
-
-1. `Start with Windows` is on.
-2. `Restore on launch` is on.
-3. The intended profile is the default startup profile.
-4. The Run key contains `WindowAutoLayout`.
-5. The Run key command includes `--startup-restore`.
-
-## Config Is Broken
-
-Config lives here:
+Local paths:
 
 ```text
 %APPDATA%\com.rique.windowautolayout\config.json
+%APPDATA%\com.rique.windowautolayout\logs\windowautolayout.log
 ```
 
-If WindowAutoLayout cannot parse it, the app backs up the bad file with a timestamp and creates a clean config.
+The active log rotates at 1 MiB and keeps one previous file.
+
+## Restore Button Does Nothing
+
+Check the app header after pressing **Restore now**:
+
+- `Paused` means a game or fullscreen app is foreground.
+- `Monitor missing` means the profile target is unavailable and fallback is disabled.
+- `Failed` or `Partial success` should have per-app details in Logs.
+
+Duplicate restore requests are intentionally rejected while one restore is running.
+
+## App Is Closed And Does Not Start
+
+Check:
+
+- **Launch apps that are closed** is enabled for explicit/startup restore
+- executable path exists when one is configured
+- process name and package identity match the installed app
+- working directory and arguments are valid
+- no Windows permission/elevation prompt is blocking launch
+
+Automatic restore never starts closed apps by design.
+
+## App Is Running In The Tray
+
+Enable:
+
+- `Restore if minimized`
+- `Pull hidden/tray windows`
+- `Wake running tray apps`
+
+WindowAutoLayout checks running processes and hidden windows before launching. A current OpenLaunchDeck install is shown through its single-instance `--show` handoff; OBS uses its Qt tray path.
+
+## OBS Has A White Client Area
+
+1. Confirm the installed WindowAutoLayout build is current.
+2. Confirm the OBS entry uses `obs64.exe`.
+3. Enable all three hidden/minimized recovery options.
+4. Remove an overly strict title/class rule.
+5. Capture the real OBS main frame, not a detached dock.
+6. Hide OBS to tray and run an explicit restore.
+7. Check Logs for tray activation, applied layout, and final success.
+
+Do not click OBS before checking whether the restored surface painted by itself; that hides the original failure mode.
+
+## OBS Says It Is Already Running
+
+Keep the existing OBS process, close the prompt, and verify there is only one OBS entry in the active profile. The restore should wake the existing tray process before considering a launch.
+
+## Wrong Window Or Splash Is Moved
+
+- use a process name plus a useful title rule when one process owns several windows
+- remove stale class matching unless it is necessary
+- increase detection timeout for slow apps
+- keep force-resize on so undersized startup/update surfaces are ignored
+- recapture the real final window
+
+## Window Is On The Wrong Monitor
+
+1. Refresh app data.
+2. Check the friendly monitor name and physical resolution.
+3. Check both profile and app-level target monitors.
+4. Recapture on the intended monitor if the layout was saved before monitor migration.
+5. Review the monitor-missing fallback in Settings.
+
+Current builds use hardware-backed identities; normal Windows display-number changes should not redirect a saved layout.
+
+## Size Or Alignment Is Slightly Wrong
+
+Confirm the target display's resolution, taskbar/work area, and scale. Restore uses physical DWM frame bounds, not logical CSS pixels. Logs report expected versus actual rectangles if an app refuses the final size.
+
+Some elevated or fixed-size windows can reject a requested rectangle. Match WindowAutoLayout's integrity level or disable force-resize for an intentionally fixed-size app.
+
+## Show Desktop Is Not Recovered
+
+Check:
+
+- Automatic restore is On for the intended profile
+- **Recover after Show Desktop** is enabled
+- the target windows are still running
+- a game/fullscreen window did not become foreground again
+
+The live state should agree in the tray menu and app header.
+
+## Startup Is Missing
+
+Expected Run entry:
+
+```text
+"<installed WindowAutoLayout.exe>" --startup-restore
+```
+
+Turn **Start with Windows** off, save, turn it on, and save again. The app also repairs the registration on launch when saved settings say startup should be enabled.
+
+Remember that **Start with Windows** keeps the tray app available; **Restore on launch** separately controls whether a profile is restored at login.
+
+## Config Is Invalid
+
+A load failure backs up the existing config with a timestamp before a clean fallback is used. Import parsing and normalization repair duplicate/empty IDs and constrain unsafe delay and rectangle values.
+
+Do not delete backups until the intended profiles have been recovered.

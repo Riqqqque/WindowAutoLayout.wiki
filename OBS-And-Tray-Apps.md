@@ -1,40 +1,42 @@
 # OBS And Tray Apps
 
-OBS is the main tray-app case WindowAutoLayout is built around. OBS can stay running in the system tray with Replay Buffer enabled, and WindowAutoLayout should still restore the real OBS window without launching another OBS process.
+OBS can remain running in the system tray with Replay Buffer enabled. WindowAutoLayout should recover the existing OBS process, wait for its real main surface, place it, and leave the interface painted without requiring a taskbar click.
 
 ## Recommended OBS Entry
 
-| Setting | Recommended Value |
+| Setting | Recommended value |
 | --- | --- |
 | Display name | `OBS Studio` |
 | Process name | `obs64.exe` |
+| Restore if minimized | On |
 | Pull hidden/tray windows | On |
 | Wake running tray apps | On |
-| Restore if minimized | On |
-| Launch if missing | On |
+| Move when already running | On |
+| Force saved size | On |
 | Detection timeout | At least 25 seconds |
 | Retry interval | Around 700 ms |
 
+Whether a fully closed OBS process may start is controlled by **Launch apps that are closed** in Settings.
+
 ## Why OBS Needs Special Handling
 
-When OBS is minimized to the tray, Windows may not expose a normal main window. Sometimes only helper windows or dock panels are visible to window enumeration.
+When OBS hides to its Qt tray, Windows may expose no usable main window, or may expose detached docks such as Stats before the real frame. Pulling a stale hidden frame with a generic show call can produce a titled white shell until OBS is manually activated.
 
-WindowAutoLayout handles this by:
+WindowAutoLayout's OBS path:
 
-1. Detecting that `obs64.exe` is already running.
-2. Looking for the OBS tray icon message window.
-3. Sending OBS the same tray activation path used by a manual tray click.
-4. Waiting for the real OBS window to appear and repaint.
-5. Applying the saved layout.
+1. Confirms `obs64.exe` is already running.
+2. Rejects detached OBS dock windows unless the app entry explicitly targets one.
+3. Uses OBS's Qt tray activation path only when the main window is truly hidden.
+4. Waits for the real main surface and lets it settle.
+5. Applies the saved physical rectangle.
+6. Samples the client surface and runs one bounded presentation recovery if it is still blank.
+7. Rechecks final geometry without leaving OBS focused during a background restore.
 
-This avoids two bad outcomes:
+This path is skipped if a game/fullscreen app becomes foreground.
 
-- starting a duplicate OBS process
-- moving OBS while the window is still blank or white
+## Expected Logs
 
-## Good Log Lines
-
-When OBS is hidden in the tray and restore succeeds, Logs may show:
+Depending on the starting state, a successful restore may include:
 
 ```text
 Asked tray icon to restore hidden running window
@@ -42,57 +44,39 @@ Applied layout to 1 window(s)
 Restore finished with status Success
 ```
 
-If OBS was visible already, restore may skip the tray line and go straight to applying the layout.
+If OBS is already visible and correctly placed, the log may instead say the matching window already matched the saved layout.
 
-## Avoid Saving Dock Windows
+## Avoid Detached Docks
 
-OBS docks can look like separate windows to Windows. Examples:
+Do not capture a detached `Stats`, `Stream Chat`, `Stream Information`, or other dock unless that dock is intentionally a separate profile item.
 
-- Stats
-- Stream Chat
-- Stream Information
-- Audio Mixer as a detached panel
+For the main OBS entry:
 
-Always save the real OBS main window from Layout. If a dock moves instead of OBS:
+1. Open the real OBS main frame.
+2. Select it on **Layout**.
+3. Save it to the OBS entry.
+4. Confirm the process is `obs64.exe` and the title rule is broad enough for the main OBS title.
 
-1. Open the real OBS main window.
-2. Go to Layout.
-3. Pick the main OBS window.
-4. Save it to the OBS app entry.
-5. Restore again.
+## Duplicate OBS Prompt
 
-## OBS Already Running Prompt
-
-If OBS shows an `already running` prompt, something tried to launch OBS while it was already alive.
-
-Check:
+An `OBS is already running` prompt means a launch path ran instead of recovering the existing process. Check:
 
 - only one OBS entry exists in the active profile
 - process name is `obs64.exe`
-- `Wake running tray apps` is on
-- WindowAutoLayout is updated to the latest release
-
-Close the prompt, leave the main OBS process running, then restore again.
-
-## OBS White Or Blank Window
-
-If OBS comes back white or blank:
-
-1. Update WindowAutoLayout to the latest release.
-2. Confirm `Pull hidden/tray windows` and `Wake running tray apps` are on.
-3. Hide OBS to tray.
-4. Restore from the installed WindowAutoLayout app.
-5. Check Logs for the tray restore line.
-
-If a manual tray click fixes OBS, save the OBS main window again from Layout and restore once more.
+- hidden-window pulling and wake-running-process are enabled
+- the installed WindowAutoLayout build is current
+- the profile does not use an overly strict title/class rule
 
 ## Other Tray Apps
 
-For Discord, Steam, music apps, and dashboard tools:
+### OpenLaunchDeck
 
-- use the real process name
-- keep detection timeout generous
-- enable hidden/tray pulling when the app lives in the tray
-- use title rules only when needed
+WindowAutoLayout detects a running OpenLaunchDeck tray process and uses its supported `--show` single-instance handoff. Background/minimized launch flags are removed only for that show request, preventing a duplicate long-running instance.
 
-Some apps show update, login, splash, or helper windows first. Restore waits for matching windows until the timeout.
+### Discord And Electron Apps
+
+Electron apps can expose updater or splash windows before their main surface. For force-resized entries, WindowAutoLayout ignores undersized launch surfaces and waits for a plausible real window before placement.
+
+### Generic Tray Apps
+
+Use the real process name, enable hidden/minimized recovery, and avoid strict title rules unless one process owns multiple windows. A running tray process is always checked before WindowAutoLayout considers launching another copy.

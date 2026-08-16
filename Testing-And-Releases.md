@@ -1,89 +1,89 @@
 # Testing And Releases
 
-WindowAutoLayout releases are built through GitHub Actions and published to GitHub Releases.
+WindowAutoLayout is tested as source, a packaged Windows bundle, and an installed tray application. A green compilation alone is not a release approval.
 
-## Release Assets
+## Required Local Checks
 
-Every tagged release should publish:
-
-```text
-WindowAutoLayout_<version>_x64-setup.exe
-WindowAutoLayout_<version>_x64-setup.exe.sha256
-WindowAutoLayout_<version>_x64_en-US.msi
-WindowAutoLayout_<version>_x64_en-US.msi.sha256
-```
-
-Latest release:
-
-[WindowAutoLayout Releases](https://github.com/Riqqqque/WindowAutoLayout/releases/latest)
-
-## Local Checks
-
-Run before publishing changes:
+From the repository root:
 
 ```powershell
+npm ci --no-audit --no-fund
+npm audit --audit-level=moderate
 npm run check
+npm run build
 cd src-tauri
-cargo fmt --check
-cargo test
+cargo fmt --all -- --check
+cargo check --all-targets
+cargo test --all-targets
+cargo clippy --all-targets -- -D warnings
 cd ..
 npm run desktop:build
 ```
 
-Install the built app locally:
+Run a RustSec audit with a project-local `cargo-audit` binary when available. Separate maintenance warnings outside the Windows target graph from real vulnerabilities.
+
+## Install The Exact Bundle
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install-current.ps1 -SkipBuild
 ```
 
-The install helper checks:
+The helper verifies the installer path and SHA256, Windows uninstall entry, installed exe, installed version, and startup/tray launch smoke.
 
-- installer path
-- installer SHA256
-- uninstall entry
-- installed exe path
-- installed version
-- launch smoke, unless skipped
+## Installed Runtime Gate
 
-## OBS Installed-App Test
+Before release:
 
-For any OBS, tray, startup, lock, or restore change:
+1. Open every page at `1180x760` and the `980x640` minimum.
+2. Exercise save, capture, delete, restore, automatic toggle, and every tray command.
+3. Close to tray and confirm no owned WebView2 child remains.
+4. Sample tray-only CPU for at least 20 seconds.
+5. Confirm one WindowAutoLayout process and Below normal priority.
+6. Verify the startup Run command points to the installed exe with `--startup-restore`.
+7. Confirm user profiles survive the update.
 
-1. Install the built app.
-2. Keep OBS running.
-3. Minimize OBS to the tray.
-4. Stop any running WindowAutoLayout process.
-5. Start installed WindowAutoLayout with `--startup-restore`.
-6. Confirm OBS process count stays at one.
-7. Confirm no `OBS is already running` prompt appears.
-8. Confirm the real OBS main window appears.
-9. Confirm the OBS window is not white or blank.
-10. Confirm Logs show restore success.
+## Exact Placement Gate
 
-## Manual Test Areas
+Test a profile on mixed-scale displays, including a 4K monitor with negative desktop coordinates. Compare current DWM extended frame bounds to saved physical rectangles and require no more than one pixel of error.
 
-Before a public release, cover:
+Repeat after:
 
-- installed app launch
-- monitor detection
-- negative monitor coordinates
-- layout capture
-- profile restore
-- OBS visible restore
-- OBS minimized restore
-- OBS tray restore
-- Discord delayed window restore
-- closed app launch
-- startup restore
-- tray menu restore
-- hotkey restore
-- layout lock after Show Desktop
-- bad executable path reporting
-- corrupted config backup
+- moving all windows away
+- minimizing a target
+- hiding a tray target
+- launching a fully closed target
+- changing resolution
+- moving/resizing the taskbar
+- waiting at least 30 seconds after an Electron app launches
 
-## Tag Flow
+## OBS Gate
 
-Version fields must match:
+For every OBS, tray, launch, presentation, or window-action change:
+
+1. Use the installed build.
+2. Leave OBS running with its main window hidden in the tray.
+3. Confirm one `obs64.exe` process before restore.
+4. Run Restore from the tray and from the app.
+5. Do not click OBS afterward.
+6. Confirm the full OBS client paints on its own.
+7. Confirm final DWM bounds match the saved layout.
+8. Confirm no duplicate-process prompt and still one OBS process.
+9. Confirm Logs report success.
+
+An OBS path change is not release-ready when this live installed-app case cannot be run.
+
+## Game Safety Gate
+
+- confirm there are no global input hooks, raw-input registrations, system hotkeys, or synthetic input calls
+- verify Automatic restore pauses while Valorant or another game/fullscreen app is foreground
+- verify a pending desktop restore cancels if the game becomes foreground again
+- confirm automatic restores do not launch closed apps or force focus
+- confirm repeated shell events coalesce into one restore
+- verify CPU returns to idle after restore
+
+## Version Surfaces
+
+Update together:
 
 - `package.json`
 - `package-lock.json`
@@ -94,28 +94,26 @@ Version fields must match:
 - `examples/windowautolayout.example.json`
 - `CHANGELOG.md`
 
-Push main and then the matching tag:
+For version `0.1.28`, the release tag would be `v0.1.28`.
 
-```powershell
-git push origin main
-git tag v0.1.10
-git push origin v0.1.10
+## Public Release Gates
+
+Do not create the public tag until all are true:
+
+- `LICENSE` contains final distribution terms
+- NSIS and MSI installers are Authenticode-signed and timestamped
+- the updater channel verifies signed artifacts
+- all source, dependency, installed-runtime, exact-placement, OBS, and game-safety gates pass
+
+The GitHub workflow intentionally rejects a release tag while the pending no-redistribution license text remains.
+
+Expected assets:
+
+```text
+WindowAutoLayout_<version>_x64-setup.exe
+WindowAutoLayout_<version>_x64-setup.exe.sha256
+WindowAutoLayout_<version>_x64_en-US.msi
+WindowAutoLayout_<version>_x64_en-US.msi.sha256
 ```
 
-The workflow validates the tag against `package.json`, runs checks, builds the Windows bundles, writes checksums, uploads artifacts, and publishes the tagged release.
-
-## Verify Published Release
-
-Use:
-
-```powershell
-gh release view v0.1.10 --repo Riqqqque/WindowAutoLayout --json url,tagName,name,isDraft,isPrerelease,assets
-```
-
-Confirm:
-
-- release is not draft
-- release is not prerelease unless intended
-- setup exe is present
-- MSI is present
-- both checksum files are present
+After publication, verify the release page, asset hashes, installer signatures, clean install, update install, startup launch, and tray-only runtime from the downloaded artifact.

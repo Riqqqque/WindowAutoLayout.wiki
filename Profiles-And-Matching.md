@@ -1,121 +1,89 @@
 # Profiles And Matching
 
-Profiles tell WindowAutoLayout what workspace to restore. Matching rules tell it which real Windows windows belong to each app entry.
+Profiles define a workspace. Each app entry defines how one or more real Windows windows are identified, launched when allowed, and placed.
 
-## Profile Structure
+## Profile Contents
 
 A profile contains:
 
-- profile name
-- optional description
-- optional target monitor
-- app entries
-- startup restore setting
-- lock-after-restore setting
+- name and optional description
+- optional profile target monitor
+- ordered app entries
 
-An app entry can override the profile monitor. That is useful when one profile spans more than one screen.
+An app entry can override the profile monitor. This supports profiles that span multiple displays.
 
-## Matching Order
+## Capture Current Layout
 
-WindowAutoLayout uses several signals to decide whether a window belongs to an app entry:
+Dashboard capture snapshots visible, non-minimized top-level windows on the selected monitor. It excludes WindowAutoLayout and saves enough identity and display data for a ready-to-restore profile.
+
+Capture replaces the profile's current app list. Review the result before saving over a carefully hand-tuned profile.
+
+## Window Matching
+
+Signals include:
 
 | Signal | Example |
 | --- | --- |
-| Process name | `obs64.exe`, `Discord.exe`, `brave.exe` |
-| Executable path | `C:\Program Files\obs-studio\bin\64bit\obs64.exe` |
-| Title rule | title starts with `OBS` |
-| Class name | advanced Win32 class matching |
-| Window visibility | visible, hidden, or minimized |
-| Launch PID | process started by the restore action |
+| Process name | `obs64.exe`, `vesktop.exe`, `brave.exe` |
+| Executable path | Exact Win32 path when Windows exposes it |
+| Launch PID | Process created by the current explicit restore |
+| Title rule | Contains, exact, starts with, ends with, or regex |
+| Class name | Stable Win32 window class for advanced filtering |
+| Visibility/state | Visible, minimized, or hidden/tray rules |
 
-The safest everyday match is process name plus a saved layout.
-
-## Process Names
-
-Use the real executable name. Examples:
-
-| App | Process Name |
-| --- | --- |
-| OBS Studio | `obs64.exe` |
-| Discord | `Discord.exe` |
-| Steam | `steam.exe` |
-| Brave | `brave.exe` |
-| Chrome | `chrome.exe` |
-| Spotify | `Spotify.exe` |
-
-WindowAutoLayout accepts process names with or without `.exe` in many cases, but the full exe name is clearer.
+For most desktop apps, process name plus a captured layout is the best starting point.
 
 ## Title Rules
 
-Use a title rule when one process has several windows and process name is not enough.
+Use title rules when one process owns several meaningful windows. Keep them broad enough to survive changing tabs, documents, scenes, and status text.
 
-Common cases:
-
-- browser profiles
-- multiple browser windows
-- apps with detached tool panels
-- launchers with login/update windows
-
-Avoid title rules that are too strict for browser windows because browser titles change with active tabs.
-
-## Class Names
-
-Class name matching is advanced. Use it only when process and title are not enough.
-
-Class names are useful for:
-
-- excluding helper windows
-- matching apps with stable native classes
-- debugging odd Windows behavior
-
-If class matching causes restore to miss the window, remove it and test with process name first.
+Regular expressions are validated before config save/import. An invalid expression appears in config validation instead of failing silently during restore.
 
 ## Hidden And Minimized Windows
 
-These settings matter for tray apps:
-
 | Setting | Behavior |
 | --- | --- |
-| Restore if minimized | Restores minimized windows before moving |
-| Pull hidden/tray windows | Allows hidden windows to be considered |
-| Wake running tray apps | Tries to show an app that is running without a normal top-level window |
+| Restore if minimized | Restores a matching minimized frame before placement |
+| Pull hidden/tray windows | Allows hidden matching windows to be recovered |
+| Wake running tray apps | Asks a running process to expose its main surface |
+| Allow empty title | Permits intentionally untitled windows |
 
-For OBS and Discord, keep all three enabled.
+These settings do not launch a new process by themselves.
 
-## Launching Missing Apps
+## Launching Closed Apps
 
-When launch is enabled, restore starts apps that are not running. It can use:
+Explicit and startup restore may launch a missing app when the global **Launch apps that are closed** option is enabled. Discovery can use:
 
-- exact executable path
-- configured arguments
-- configured working directory
-- Windows app paths
+- configured executable path
+- configured arguments and working directory
+- package/Store identity
+- Windows App Paths
 - Start Menu shortcuts
-- common install folders
+- common installation folders
 - `PATH`
 
-After launch, WindowAutoLayout waits for the real matching window instead of moving the first helper window it sees.
+WindowAutoLayout waits through small updater/splash windows for the real surface. Launch detection is bounded by the entry timeout.
 
-## Monitor Targeting
+Automatic event restores never launch a closed app.
 
-Layouts are saved relative to a monitor. This helps when monitor coordinates are negative or when the target screen is not the primary display.
+## Monitor Identity
 
-Target priority:
+Current profiles store a hardware-backed Windows monitor interface identity plus a friendly model name. This survives ordinary `DISPLAY1`/`DISPLAY2` renumbering better than a display index.
 
-1. app-level target monitor
-2. profile target monitor
-3. default monitor
-4. fallback behavior, if configured
+Legacy display-number targets are migrated conservatively. If a saved physical layout cannot fit its old numbered display but cleanly fits another connected monitor, migration can repair the target; an explicit stable hardware identity is trusted.
 
-If a monitor was unplugged or Windows changed monitor IDs, refresh monitors and save the layout again.
+## Mixed DPI And Exact Placement
 
-## Elevated Apps
+Layouts are stored as physical monitor-relative pixels together with captured:
 
-Windows can block a normal app from moving elevated/admin windows.
+- full display width and height
+- work-area origin, width, and height
+- scale percentage
 
-If a target app is running as administrator and restore fails:
+If the same display geometry remains connected, saved coordinates remain exact. If resolution or work area changes, WindowAutoLayout maps the rectangle into the current display/work area and clamps unsafe off-screen bounds.
 
-- run the target app normally when possible
-- or run WindowAutoLayout elevated too
+After a move, final DWM frame bounds are sampled at bounded intervals. Two stable matching reads within one pixel finish the restore. Persistent drift is reported with expected and actual bounds.
 
-Normal streaming workflows should not need admin rights.
+## Elevated Windows
+
+Windows can block a normal process from controlling an elevated app. Run the target app without administrator rights when possible, or run WindowAutoLayout at the same integrity level for that session.
